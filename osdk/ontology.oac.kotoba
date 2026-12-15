@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-1393
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.carpetrugplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-1393")
+  (:iri-base "https://itonami.cloud/ns/carpet-rug-plant-operations#")
+
+  (class :carpet-rug-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:carpet-rug-plant-operations/DomainGovernedArtifact])
+    (:primary-key :carpet-rug-plant-operations/entityId)
+    (:required [:carpet-rug-plant-operations/entityId :carpet-rug-plant-operations/batchCode :carpet-rug-plant-operations/processType :carpet-rug-plant-operations/areaSquareMeters :carpet-rug-plant-operations/pileDensity :carpet-rug-plant-operations/tuftBindStrength :carpet-rug-plant-operations/qualityPass])
+    (:invariant "A production batch may only be logged when pile-density and tuft-bind-strength measurements are present and within acceptable ranges.")
+    (:meaning "Governor"))
+
+  (class :carpet-rug-plant-operations/PlantEquipment
+    (:extends [:kotoba/Resource])
+    (:implements [:carpet-rug-plant-operations/DomainGovernedArtifact])
+    (:primary-key :carpet-rug-plant-operations/entityId)
+    (:required [:carpet-rug-plant-operations/entityId :carpet-rug-plant-operations/equipmentCode :carpet-rug-plant-operations/equipmentType :carpet-rug-plant-operations/installDate :carpet-rug-plant-operations/operatingHours :carpet-rug-plant-operations/lastMaintenanceDate :carpet-rug-plant-operations/isOperational])
+    (:invariant "A maintenance schedule may only be proposed for equipment whose operating hours exceed the manufacturer-recommended interval.")
+    (:meaning "Governor"))
+
+  (class :carpet-rug-plant-operations/MaintenanceSchedule
+    (:extends [:kotoba/Resource])
+    (:implements [:carpet-rug-plant-operations/DomainGovernedArtifact])
+    (:primary-key :carpet-rug-plant-operations/entityId)
+    (:required [:carpet-rug-plant-operations/entityId :carpet-rug-plant-operations/scheduledDate :carpet-rug-plant-operations/maintenanceType :carpet-rug-plant-operations/estimatedDurationHours :carpet-rug-plant-operations/status :carpet-rug-plant-operations/proposedBy])
+    (:invariant "A safety concern with severity 'critical' must block further production batches on the flagged equipment until resolved.")
+    (:meaning "Governor"))
+
+  (class :carpet-rug-plant-operations/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:carpet-rug-plant-operations/DomainGovernedArtifact])
+    (:primary-key :carpet-rug-plant-operations/entityId)
+    (:required [:carpet-rug-plant-operations/entityId :carpet-rug-plant-operations/concernType :carpet-rug-plant-operations/severity :carpet-rug-plant-operations/description :carpet-rug-plant-operations/flaggedAt :carpet-rug-plant-operations/resolved :carpet-rug-plant-operations/resolvedAt])
+    (:invariant "A shipment order may only be confirmed when all constituent production batches have passed quality inspection.")
+    (:meaning "Governor"))
+
+  (class :carpet-rug-plant-operations/ShipmentOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:carpet-rug-plant-operations/DomainGovernedArtifact])
+    (:primary-key :carpet-rug-plant-operations/entityId)
+    (:required [:carpet-rug-plant-operations/entityId :carpet-rug-plant-operations/orderCode :carpet-rug-plant-operations/destinationRegion :carpet-rug-plant-operations/totalAreaSquareMeters :carpet-rug-plant-operations/shippingDate :carpet-rug-plant-operations/status])
+    (:invariant "Every governance verdict must be recorded as an immutable append-only audit ledger entry before the action takes effect.")
+    (:meaning "Governor"))
+
+  (class :carpet-rug-plant-operations/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:carpet-rug-plant-operations/DomainGovernedArtifact])
+    (:primary-key :carpet-rug-plant-operations/entityId)
+    (:required [:carpet-rug-plant-operations/entityId :carpet-rug-plant-operations/actionName :carpet-rug-plant-operations/governorVerdict :carpet-rug-plant-operations/rationale :carpet-rug-plant-operations/recordedAt :carpet-rug-plant-operations/immutable])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An append-only audit record capturing a governance decision or operational proposal."))
+
+  (relation :carpet-rug-plant-operations/producedInBatch
+    (:from :carpet-rug-plant-operations/PlantEquipment)
+    (:to :carpet-rug-plant-operations/ProductionBatch)
+    (:foreign-key :carpet-rug-plant-operations/entityId))
+
+  (relation :carpet-rug-plant-operations/scheduledForEquipment
+    (:from :carpet-rug-plant-operations/MaintenanceSchedule)
+    (:to :carpet-rug-plant-operations/PlantEquipment)
+    (:foreign-key :carpet-rug-plant-operations/entityId))
+
+  (relation :carpet-rug-plant-operations/flaggedOnEquipment
+    (:from :carpet-rug-plant-operations/SafetyConcern)
+    (:to :carpet-rug-plant-operations/PlantEquipment)
+    (:foreign-key :carpet-rug-plant-operations/entityId))
+
+  (relation :carpet-rug-plant-operations/shippedFromBatch
+    (:from :carpet-rug-plant-operations/ShipmentOrder)
+    (:to :carpet-rug-plant-operations/ProductionBatch)
+    (:foreign-key :carpet-rug-plant-operations/entityId))
+
+  (relation :carpet-rug-plant-operations/auditedByEntry
+    (:from :carpet-rug-plant-operations/ProductionBatch)
+    (:to :carpet-rug-plant-operations/AuditLedgerEntry)
+    (:foreign-key :carpet-rug-plant-operations/entityId))
+
+  (action :carpet-rug-plant-operations/log-production-batch
+    (:target :carpet-rug-plant-operations/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Log a tufting, weaving, or backing production batch with area and output-quality metrics."))
+
+  (action :carpet-rug-plant-operations/schedule-maintenance
+    (:target :carpet-rug-plant-operations/MaintenanceSchedule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Propose a maintenance event for a tufting machine, weaving loom, or backing line."))
+
+  (action :carpet-rug-plant-operations/flag-safety-concern
+    (:target :carpet-rug-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Flag an equipment-safety or quality-defect concern on plant equipment."))
+
+  (action :carpet-rug-plant-operations/coordinate-shipment
+    (:target :carpet-rug-plant-operations/ShipmentOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Propose or confirm an outbound carpet/rug shipment order."))
+
+  (action :carpet-rug-plant-operations/record-audit-entry
+    (:target :carpet-rug-plant-operations/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append an immutable audit ledger entry recording a governance decision."))
+
+  (action :carpet-rug-plant-operations/resolve-safety-concern
+    (:target :carpet-rug-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a flagged safety concern as resolved with a resolution timestamp."))
+
+)
